@@ -22,16 +22,16 @@ self.addEventListener('fetch',e=>{
 });
 
 async function page(r,u){
-  const c=await caches.open(CACHE),key=pageKey(r.url);
+  // 29/11/2026: start the network request FIRST, before touching the (very large) cache, so opening the cache can never delay a normal launch.
   const fresh=u.searchParams.has('v');   // the game's own update reload: always wait for the network
+  const net=fetch(r);
+  net.then(res=>{if(res&&res.ok&&res.status===200){const copy=res.clone();caches.open(CACHE).then(c=>c.put(pageKey(r.url),copy)).catch(()=>{});}}).catch(()=>{});
   try{
-    const res=await Promise.race([fetch(r),new Promise((_,no)=>{if(!fresh)setTimeout(no,15000,new Error('slow'));})]);
-    if(res&&res.ok&&res.status===200){try{await c.put(key,res.clone());}catch(_){}}
-    return res;
+    // a slow network gets 6 seconds, then the saved copy (if any) is used; with no saved copy we keep waiting for the real answer
+    return await Promise.race([net,new Promise((_,no)=>{if(!fresh)setTimeout(no,6000,new Error('slow'));})]);
   }catch(err){
-    const hit=await c.match(key);if(hit)return hit;
-    // slow network but nothing saved: keep waiting for the real answer
-    return fetch(r);
+    try{const c=await caches.open(CACHE);const hit=await c.match(pageKey(r.url));if(hit)return hit;}catch(_){}
+    return net;
   }
 }
 async function asset(r){
