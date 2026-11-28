@@ -22,7 +22,7 @@ self.addEventListener('fetch',e=>{
 });
 
 async function page(r,u){
-  // 29/11/2026: start the network request FIRST, before touching the (very large) cache, so opening the cache can never delay a normal launch.
+  // 28/11/2026: start the network request FIRST, before touching the (very large) cache, so opening the cache can never delay a normal launch.
   const fresh=u.searchParams.has('v');   // the game's own update reload: always wait for the network
   const net=fetch(r);
   net.then(res=>{if(res&&res.ok&&res.status===200){const copy=res.clone();caches.open(CACHE).then(c=>c.put(pageKey(r.url),copy)).catch(()=>{});}}).catch(()=>{});
